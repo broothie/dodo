@@ -67,6 +67,24 @@ A previously signed-in account can reopen its local task database offline. Only 
 
 Native screens use the same `TaskStore` interface with the existing online API adapter. Durable native RxDB storage is not enabled: RxDB's Expo/SQLite storage plugins require a separate licensing/adapter choice. No paid or trial plugin is included.
 
+## Due reminders (Web Push)
+
+Enable notifications in Settings on each browser/device. Timed tasks notify when due. Date-only tasks notify at 9am by default; the clock chip in Settings changes this device's reminder time. The device's timezone is captured when enabling notifications or saving that time. Nonexistent DST times shift forward by the gap; overlaps use the first occurrence. Tasks already overdue when enabling notifications are not announced retroactively.
+
+The Worker runs every minute. D1 migration `0008_web_push.sql` adds owner-scoped browser subscriptions, a durable reminder queue, and scheduling triggers for both REST and RxDB writes. Each tick rebuilds up to 50 changed task schedules and leases up to 40 deliveries. A send rechecks the current task, owner, subscription and deadline, so completed/deleted/rescheduled tasks are skipped. Provider failures retry with exponential backoff and Retry-After; 404/410 subscriptions are removed. Reminders expire after 24 hours and delivery records after seven days. Delivery is at least once after a crash; stable notification tags replace a repeated notification rather than adding another visible card. Cron/provider/device delays mean delivery is not an exact alarm.
+
+The service worker verifies the current signed-in account before displaying task text. Signed-out or expired sessions do not display reminders; sign-out also removes this device's subscription. Unsynced offline task changes cannot affect server reminders until they upload. iOS/iPadOS requires installing Dodo on the Home Screen. Native push/local notifications are a separate adapter and are not enabled here.
+
+`npm run dev` generates stable local keys in ignored `apps/api/.dev.vars`; `npm run push:setup` also prepares them manually. Local notification opt-in installs `/push-sw.js`, which never caches app or API responses, so Fast Refresh continues working. The production Workbox worker imports the same push handlers. Local cron invocations must be triggered manually against the Worker on port 8788:
+
+```sh
+curl http://localhost:8788/cdn-cgi/local/scheduled
+```
+
+Production requires the `WEB_PUSH_VAPID_KEYS` secret before the next deployment. Run `npm run push:setup -- --remote` once while authenticated to Cloudflare; it creates a dedicated production key pair and stores it through Wrangler stdin without printing or writing it to source. This command deploys a Worker version as part of setting the secret. It refuses to overwrite existing keys because rotation invalidates browser subscriptions. Then deploy through the normal main/CI path, which applies the migration and cron. Preview deployments keep notifications disabled unless separately configured with their own credentials and scheduled trigger.
+
+Tests use generated device keys and a local encrypted-payload capture endpoint, never real push services. They decrypt actual Worker output and verify its VAPID signature, exercise real D1 scheduling and leases, simulate provider failures and expiry, and inject background events into the production service worker through Chromium. Browser tests cover permissions, opt-in/out, the clock picker, persistence, registration recovery, and sign-out. OS notification presentation and live Chrome/Firefox/Safari/Apple push delivery still need a real-device smoke test using Settings → Test notification.
+
 ## Checks
 
 ```sh
@@ -156,9 +174,13 @@ The screens already use React Native primitives. Configure `EXPO_PUBLIC_API_URL`
 ## TODO
 
 - [x] Remove delete confirmation step and add Undo.
-- [ ] Set up notifications.
+- [x] Set up Web Push due reminders.
 - [ ] Set up platform syncing.
 - [ ] Add animations.
+- [ ] Add #tags.
+- [ ] Put all past tasks in a single section.
+- [ ] Make completed tasks collapsible.
+- [ ] Display tasks on a card.
 
 ## Empty tasks
 

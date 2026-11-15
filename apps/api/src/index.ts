@@ -2,6 +2,8 @@ import { createAuth, trustedOrigins } from "./auth";
 import { parseTaskInput } from "@dodo/shared";
 import { taskColumns as columns, taskFromRow as task, type TaskRow as Row } from "./task-record";
 import { taskSync } from "./task-sync";
+import { pushApi } from "./push-api";
+import { runPushReminders } from "./push-reminders";
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -54,12 +56,18 @@ const app = {
         url.pathname !== "/api/tasks/claim" &&
         url.pathname !== "/api/sync/pull" &&
         url.pathname !== "/api/sync/push" &&
+        !url.pathname.startsWith("/api/push/") &&
         !/^\/api\/tasks\/[a-f0-9-]{36}(?:\/restore)?$/.test(url.pathname)
       )
         return json({ error: "Not found." }, 404);
       const session = await auth.api.getSession({ headers: request.headers });
       if (!session) return json({ error: "Sign in to access your tasks." }, 401);
       const owner = `user:${session.user.id}`;
+      if (url.pathname.startsWith("/api/push/")) {
+        if (request.headers.get("X-Dodo-Account") !== session.user.id)
+          return json({ error: "Account changed. Sign in again." }, 403);
+        return await pushApi(request, env, owner);
+      }
       if (url.pathname.startsWith("/api/sync/")) {
         // A tab may still have another account's local database open after
         // cookies change in a second tab. Never replay that account's outbox.
@@ -213,6 +221,9 @@ const app = {
 // Metro uses a separate origin. Permit its default origin only when this Worker
 // itself is running on localhost; deployed APIs remain same-origin.
 export default {
+  async scheduled(event, env) {
+    await runPushReminders(env, event.scheduledTime);
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");

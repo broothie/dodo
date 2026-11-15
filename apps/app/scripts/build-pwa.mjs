@@ -33,6 +33,7 @@ const { count, warnings } = await generateSW({
   globPatterns: ["**/*.{html,js,css,png,ico,json,ttf,woff,woff2}"],
   globIgnores: ["sw.js", "workbox-*.js"],
   swDest: "dist/sw.js",
+  importScripts: ["/push-events.js"],
   navigateFallback: "/index.html",
   navigateFallbackDenylist: [/^\/api\//],
   cleanupOutdatedCaches: true,

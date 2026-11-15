@@ -14,8 +14,9 @@
 	},
 	"workers_dev": true,
 	"preview_urls": true,
+	"triggers": { "crons": ["* * * * *"] },
 	"routes": [{ "pattern": "dodotasks.xyz", "custom_domain": true }],
-	"secrets": { "required": ["BETTER_AUTH_SECRET", "RESEND_API_KEY"] },
+	"secrets": { "required": ["BETTER_AUTH_SECRET", "RESEND_API_KEY", "WEB_PUSH_VAPID_KEYS"] },
 	"assets": {
 		"directory": "../app/dist",
 		"binding": "ASSETS",

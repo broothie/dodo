@@ -11,7 +11,9 @@
   },
   "dependencies": {
     "@better-auth/expo": "^1.7.22",
+    "@block65/webcrypto-web-push": "^2.0.0",
     "@dodo/shared": "*",
+    "@js-temporal/polyfill": "^0.5.1",
     "better-auth": "^1.7.22"
   },
   "devDependencies": {

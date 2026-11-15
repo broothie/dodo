@@ -6,6 +6,8 @@ export function registerPwa() {
     // reload other open tabs. Never clear localStorage: it holds task identity.
     navigator.serviceWorker.getRegistrations().then(async registrations => {
       for (const registration of registrations) {
+        // The opt-in development push worker never caches application files.
+        if (new URL((registration.active ?? registration.waiting ?? registration.installing)?.scriptURL ?? location.origin).pathname === '/push-sw.js') continue;
         await registration.update().catch(() => {
           // A Metro-only server may not expose the old worker script.
         });

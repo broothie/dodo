@@ -7,6 +7,7 @@ import Tasks from "./tasks";
 import { AccountForm } from "./account-form";
 import { Brand } from "./brand";
 import { useCurrentAccount } from "../hooks/use-current-account";
+import { stopPushOnSignOut } from "../lib/web-push";
 import { clearRememberedAccount } from "../lib/account-cache";
 
 export type AccountUser = typeof authClient.$Infer.Session.user;
@@ -33,6 +34,7 @@ export function AuthGate({ children }: { children?: (user: AccountUser) => React
     setSigningOut(true);
     setError("");
     try {
+      if (user) await stopPushOnSignOut(user.id);
       const result = await authClient.signOut();
       if (result.error) throw new Error(result.error.message || "Could not sign out.");
       clearRememberedAccount();

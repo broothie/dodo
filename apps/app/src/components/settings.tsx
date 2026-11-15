@@ -10,6 +10,8 @@ import type { AccountUser } from "./auth-gate";
 import { useAppearance, type AppearancePreference } from "./appearance-provider";
 import { Logo } from "./brand";
 import { clearRememberedAccount } from "../lib/account-cache";
+import { NotificationSettings } from "./notification-settings";
+import { stopPushOnSignOut } from "../lib/web-push";
 
 const appearanceOptions: { value: AppearancePreference; label: string }[] = [
   { value: "device", label: "Device" },
@@ -27,6 +29,7 @@ export function Settings({ user }: { user: AccountUser }) {
     setSigningOut(true);
     setError("");
     try {
+      await stopPushOnSignOut(user.id);
       const result = await authClient.signOut();
       if (result.error) throw new Error(result.error.message || "Could not sign out.");
       clearRememberedAccount();
@@ -76,6 +79,7 @@ export function Settings({ user }: { user: AccountUser }) {
             </XGroup>
             {!!appearance.error && <Paragraph theme="red" role="alert">{appearance.error}</Paragraph>}
           </Card>
+          <NotificationSettings key={user.id} userId={user.id} />
         </YStack>
       </ScrollView>
     </SafeAreaView>
